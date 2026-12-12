@@ -124,3 +124,19 @@ last change.
 
 OFFWORLD by swtdr34mz · MPL-2.0 · Built on fm1-base (Charles Vestal) and felucca-bsp (Leo Kuroshita, Hügelton
 Instruments). Source: https://github.com/swtdr34mz-afk/OFFWORLD
+
+## MIDI CC
+
+Every knob from MIDI CC (any channel), the same scheme in every swtdr34mz FM-1 firmware: each page's K1-K4, the
+pages in their order, from CC 20 up; 0..127 spread over the knob's range.
+
+| page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| MAIN | 20 | 21 | 22 | 23 |
+| SPLIT | 24 | 25 | 26 | 27 |
+| PRESSURE | 28 | 29 | 30 | 31 |
+| GLIDE | 32 | 33 | 34 | 35 |
+| WORLD | 36 | 37 | 38 | 39 |
+| CUES | 40 | 41 | 42 | 43 |
+
+**PROGRAM CHANGE** 0..n picks the preset (1 = the second, and so on).

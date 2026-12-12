@@ -1080,6 +1080,36 @@ static void page_knob(int k, int32_t e)
     ui.redraw = 1;
 }
 
+/* MIDI CC, the same scheme in every swtdr34mz FM-1 firmware: the four knobs of each page, in the pages' order on the
+ * screen, from CC 20 up - MAIN's on 20-23, the next page's on 24-27 and so on; 0..127 spread over the knob's range.
+ * PROGRAM CHANGE picks the preset. */
+#define CC_FIRST 20
+static void cc_in(uint32_t n, uint32_t v)
+{
+    int pg, k;
+    if (n < CC_FIRST || n >= CC_FIRST + 4u * NPAGE)
+        return;
+    pg = (int)(n - CC_FIRST) / 4;
+    k = (int)(n - CC_FIRST) % 4;
+    if (pg == PG_MAIN) {                 /* the preset's macros */
+        if (KM[k] == (uint8_t)v)
+            return;
+        KM[k] = (uint8_t)v;
+        knob_pos[k] = pos_of_val(&MACROS[k], KM[k]);
+        sound();
+        dirty();
+    } else {
+        int32_t lo, hi, x;
+        pk_range(pg, k, &lo, &hi);
+        x = lo + ((int32_t)v * (hi - lo) + 63) / 127;
+        if (x == pk_get(pg, k))
+            return;
+        pk_set(pg, k, x);
+    }
+    ui.knob_at[k] = plat_ms();
+    ui.redraw = 1;
+}
+
 static void page_go(int pg)
 {
     ui.page = (uint8_t)pg;
@@ -2128,6 +2158,10 @@ void app_frame(void)
             eng_press(id + 200, (float)d2 / 127.0f);
         } else if ((st & 0xF0u) == 0xB0u && (d1 == 123u || d1 == 120u))
             eng_all_off();
+        else if ((st & 0xF0u) == 0xB0u)  /* the knobs (CC 20 and up) */
+            cc_in(d1, d2);
+        else if ((st & 0xF0u) == 0xC0u)  /* PROGRAM CHANGE: the preset */
+            preset_load((int32_t)(d1 % NPRESETS) - (int32_t)set.preset);
     }
     if (ann_on() && ann_where()) {
         char t[64] = "OFFWORLD. ";
@@ -2230,7 +2264,9 @@ void app_backup_restored(void)
 #ifdef PLAT_HOST
 int app_expect(const char *what, int *got)
 {
-    if (!strcmp(what, "preset"))
+    if (!strncmp(what, "km", 2) && what[2] >= '0' && what[2] <= '3')
+        *got = KM[what[2] - '0'];
+    else if (!strcmp(what, "preset"))
         *got = set.preset;
     else if (!strcmp(what, "drone"))
         *got = ui.drone;
