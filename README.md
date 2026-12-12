@@ -107,3 +107,11 @@ Settings save themselves a few seconds after the last change (DRONE starts off).
 5. More presets, the knobs' values per preset saved as user presets
 6. A ribbon-style pitch bend on the knobs
 7. More scenes
+
+## v0.6.0: MIDI CC
+
+<!-- no-announce -->
+Every knob from MIDI CC: each page's K1-K4 in the pages' order from CC 20 (MAIN 20-23 ... CUES 40-43),
+0..127 over the knob's range - the scheme all swtdr34mz FM-1 firmwares share. PROGRAM CHANGE picks the preset.
+(Thanks eighthblackbird for the wish!)
+
