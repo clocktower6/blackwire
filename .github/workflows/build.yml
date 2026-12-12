@@ -6,6 +6,7 @@
 # (the Firmware Hub card's play key, fmhub.json "play"; Settings > Pages > Source: GitHub Actions).
 name: Build firmware
 on:
+  pull_request:                 # a pull request builds too: when it is green, automerge.yml merges it
   push:
     branches: [main]
     tags: ['v*']
