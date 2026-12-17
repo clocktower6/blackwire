@@ -126,6 +126,14 @@ jobs:
           mkdir -p _site
           cp -r build/emu _site/emu
           cp -r web/words _site/words          # the screen reader's words (the page reads ../words/)
+          python3 - <<'PY'                     # the screen mirror (mirror/: the FM-1's screen big in the browser) and its fonts
+          import pathlib, shutil, sys
+          sys.path.insert(0, 'fm1-base/tools')
+          import make_site
+          for k, v in make_site.tool_pages('.').items():
+              f = pathlib.Path('_site') / k; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(v, encoding='utf-8')
+          shutil.copytree('fm1-base/web/fonts', '_site/fonts', dirs_exist_ok=True)
+          PY
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>OFFWORLD</title>' \
             '<meta http-equiv="refresh" content="0; url=emu/"><a href="emu/">OFFWORLD in the browser</a>' > _site/index.html
           ls -la _site _site/emu
