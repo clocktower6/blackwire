@@ -14,6 +14,7 @@
 #define APP_OVERLOAD                     /* app_overload: the render over 90 % of its time: a voice let go */
 #define APP_TOUCH                        /* velocity from the keys (lib/touch.h): harder = brighter brass */
 #define APP_BATTERY_RAW                  /* plat_battery_raw, plat_battery_charging: the power cell on the screen */
+#define APP_REDRAW                       /* app_redraw: the whole screen again (the mirror lost a part) */
 
 /* the store: the app's settings and the panel calibration (the platform's) */
 enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
@@ -38,6 +39,7 @@ void app_input_only(void);
 void app_say(const char *a, const char *b);
 void app_overload(void);
 void app_splash(void);
+void app_redraw(void);
 
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);

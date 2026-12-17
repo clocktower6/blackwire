@@ -67,6 +67,12 @@ slowly and it stops for a few detents on each one, whose name lights up.
 Presets: OFFWORLD BRASS, NEON TOWER, PYRAMID HALL, LAST SUNRISE, SKYLINE, DEEP SECTOR, ACID SKY. Each
 keeps its own knobs.
 
+## Big screen
+
+OFFWORLD's screen and panel can live big on a computer: connect the FM-1 over USB and open
+<https://swtdr34mz-afk.github.io/OFFWORLD/mirror/> in Chrome or Edge (Web MIDI). The night city fills the window, and
+the panel can be played from there too. Nothing to set on the FM-1.
+
 ## Controls
 
 | Control | What it does |
@@ -115,3 +121,9 @@ Every knob from MIDI CC: each page's K1-K4 in the pages' order from CC 20 (MAIN 
 0..127 over the knob's range - the scheme all swtdr34mz FM-1 firmwares share. PROGRAM CHANGE picks the preset.
 (Thanks eighthblackbird for the wish!)
 
+
+## v0.7.0: Big screen
+
+The FM-1's screen on a big screen: connect it over USB and open https://swtdr34mz-afk.github.io/OFFWORLD/mirror/ in
+Chrome or Edge. The visuals fill the window, and the panel plays from there too.
+(Thanks thedavidruddell for the wish!)

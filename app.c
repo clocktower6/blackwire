@@ -2132,6 +2132,8 @@ void app_ui_init(void)
     ui.intro_t0 = plat_ms();
 }
 
+void app_redraw(void) { ui.redraw = ui.head_redraw = 1; }   /* (the screen mirror lost a part) */
+
 void app_frame(void)
 {
     uint32_t now = plat_ms(), pkt, k;
