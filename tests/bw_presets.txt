@@ -1,0 +1,57 @@
+# BLACKWIRE Phase 1: Three provisional presets + PLAY start/stop + manual keyboard over playback
+# Run: build/host/blackwire_host tests/bw_presets.txt build/host
+splashshot splash.png
+wait 150
+expect preset 0
+expect running 0
+expect bpm 78
+expect km0 26
+expect km3 96
+
+# 1. SAFEHOUSE: start playback, record audio, verify beats/bars/drums/bass + live manual chord
+tap PLAY
+expect running 1
+wav safehouse.wav
+wait 4000
+expect bar >0
+expect drum_hits >0
+expect bass_notes >0
+# Play manual keyboard chord over generative playback
+key w4 down 100
+key w6 down 95
+wait 1500
+shot safehouse.png
+expect voices >1
+key w4 up
+key w6 up
+wait 1000
+wavstop
+expect peak_db_min -28
+
+# 2. NIGHTSTREETS: switch preset while playing (quantized), verify BPM 104 & audio
+turn PRESET 1
+expect preset 1
+wait 3500
+expect bpm 104
+wav nightstreets.wav
+wait 5000
+shot nightstreets.png
+wavstop
+expect peak_db_min -24
+
+# 3. KILLZONE: switch to aggressive industrial preset, verify BPM 128, trigger fill, record audio
+turn PRESET 1
+expect preset 2
+wait 3500
+expect bpm 128
+wav killzone.wav
+tap REC
+wait 4500
+shot killzone.png
+wavstop
+expect peak_db_min -18
+
+# Stop playback cleanly
+tap PLAY
+wait 200
+expect running 0

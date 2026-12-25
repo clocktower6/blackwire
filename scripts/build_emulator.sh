@@ -60,7 +60,7 @@ cat > "$OUT_DIR/index.html" <<'EOF'
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>BLACKWIRE — FM-1 Browser Emulator (OFFWORLD Baseline)</title>
+  <title>BLACKWIRE — Phase 1 FM-1 Browser Emulator</title>
   <meta http-equiv="refresh" content="0; url=emu/">
 </head>
 <body>

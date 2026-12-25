@@ -1,31 +1,30 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (OFFWORLD) */
-/* OFFWORLD by swtdr34mz: a drone synth for the M-VAVE FM-1 (on fm1-base). Colossal 80s brass (two detuned saws, a
- * filter that swells like a horn section, ensemble chorus), a reverb up to 30 s with FREEZE, and rain.
- * This header is the app's half of the contract with the platform (device/unity.c, host/plat_host.c). */
+ * Copyright (C) 2026 clocktower6 (BLACKWIRE)
+ * Derived from OFFWORLD (Copyright (C) 2026 swtdr34mz) on fm1-base. */
+/* BLACKWIRE platform contract with fm1-base (device/unity.c, host/plat_host.c). */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 
-#define APP_NAME "OFFWORLD"
-#define APP_SPLASH_RGB RGB(60, 230, 255)
-#define APP_SPLASH                       /* app_splash: the neon title, not the platform's page */
-#define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz (a drone: no hurry) */
-#define APP_OVERLOAD                     /* app_overload: the render over 90 % of its time: a voice let go */
-#define APP_TOUCH                        /* velocity from the keys (lib/touch.h): harder = brighter brass */
-#define APP_BATTERY_RAW                  /* plat_battery_raw, plat_battery_charging: the power cell on the screen */
-#define APP_REDRAW                       /* app_redraw: the whole screen again (the mirror lost a part) */
+#define APP_NAME "BLACKWIRE"
+#define APP_SPLASH_RGB RGB(240, 155, 30)
+#define APP_SPLASH
+#define APP_BLOCK 256u                   /* 5.803 ms per audio block @ 44.1 kHz */
+#define APP_OVERLOAD                     /* app_overload -> multi-tier graceful degradation */
+#define APP_TOUCH                        /* velocity & pressure (keys 0..19) */
+#define APP_BATTERY_RAW                  /* battery level telemetry */
+#define APP_REDRAW                       /* screen mirror recovery redraw */
 
-/* the store: the app's settings and the panel calibration (the platform's) */
+/* Flash store layout: separate settings magic from OFFWORLD */
 enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u}
 
-/* backup and restore over USB: the settings */
+/* USB Backup & Restore: unique BLACKWIRE magic so backups never collide with OFFWORLD */
 #define APP_BACKUP_OBJS {OBJ_SETTINGS}
-#define APP_BACKUP_MAGIC 0x57464F4Fu            /* "OOFW" */
+#define APP_BACKUP_MAGIC 0x574B4C42u     /* "BLKW" */
 #define APP_BACKUP_VERSION 1u
-#define APP_BACKUP_WHAT "replaces presets and settings"
-int app_backup_playing(void);
+#define APP_BACKUP_WHAT "replaces BLACKWIRE settings"
+int  app_backup_playing(void);
 void app_backup_flush(void);
 void app_backup_hold(int on);
 void app_backup_restored(void);

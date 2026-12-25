@@ -1,5 +1,14 @@
 # SPDX-License-Identifier: MPL-2.0
-# OFFWORLD words for a screen reader (fm1-reader): the text on the screen <TAB> what to say.
-# url: https://swtdr34mz-afk.github.io/OFFWORLD/words/
-OFFWORLD	off world
-EPIC	epic
+# BLACKWIRE words for a screen reader (fm1-reader): text on screen <TAB> spoken form.
+# url: https://clocktower6.github.io/blackwire/words/
+BLACKWIRE	black wire
+SAFEHOUSE	safe house
+NIGHTSTREETS	night streets
+KILLZONE	kill zone
+INT	intensity
+GRT	grit
+MOT	motion
+SPC	space
+DRM	drums
+BAS	bass
+PAD	pad
