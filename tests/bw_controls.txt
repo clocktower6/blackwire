@@ -1,4 +1,4 @@
-# BLACKWIRE Phase 1: Primary macros (INTENSITY, GRIT, MOTION, SPACE), pages, SAVE & reboot persistence
+# BLACKWIRE Phase 2: Macros, CLOCK/KEY/MIX/SYS pages, quality mode, SAVE & reboot persistence
 # Run: build/host/blackwire_host tests/bw_controls.txt build/host
 wait 150
 expect page 0
@@ -8,20 +8,19 @@ expect preset 0
 turn K1 20 50
 turn K2 15 50
 turn K3 18 50
-turn K4 -12 50
+turn K4 30 50
 wait 150
 expect dirty 1
+expect rv_freeze 1
 
-# CLOCK page (SEQ): adjust BPM, SWING, SEED
+# CLOCK page (SEQ)
 tap SEQ
 expect page 1
-turn K1 10 80
-turn K2 5 80
 turn K3 2 80
 wait 100
 expect seed_idx 3
 
-# KEY page (SEL): adjust SCALE
+# KEY page (SEL)
 tap SEL
 expect page 2
 turn K2 1 100
@@ -32,7 +31,14 @@ tap FX
 expect page 3
 wait 100
 
-# HOME back to MAIN, then explicit SAVE and reboot persistence check
+# SYS page (GLO): test configurable quality mode
+tap GLO
+expect page 4
+turn K1 2 100
+wait 100
+expect quality 2
+
+# HOME back to MAIN, explicit SAVE & reboot persistence
 tap HOME
 expect page 0
 tap OCT+
@@ -44,3 +50,4 @@ reboot
 wait 200
 expect octave 1
 expect seed_idx 3
+expect quality 2

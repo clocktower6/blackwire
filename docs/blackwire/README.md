@@ -38,10 +38,12 @@ Phase 0 establishes a verified technical foundation before any BLACKWIRE musical
 | [Development, Builds & Emulator](DEVELOPMENT_AND_EMULATOR.md) | Pinned dependencies, setup instructions, reproducible build & test commands, verified Phase 0 baseline results, standalone browser emulator usage & static deployment, and FM-1 flashing/recovery safeguards. |
 | [Architecture & Roadmap](ARCHITECTURE_AND_ROADMAP.md) | Recommended BLACKWIRE DSP/memory/sequencer/UI architecture, phased implementation roadmap (Phases 1–5), known technical risks, and open decisions requiring product-owner approval. |
 | [Phase 1 Report & Listening Guide](PHASE_1_REPORT.md) | Phase 1 implementation summary (clock, hybrid drums, mono bass, generative rhythm, 3 presets, 4 macros), updated packed-SRAM & static stack measurements, automated test results, and desktop listening test instructions. |
+| [Phase 2 Report: Sonic Depth & HUD](PHASE_2_REPORT.md) | Phase 2 sonic gap analysis vs OFFWORLD, restored lush FDN reverb & 3-tap chorus, 4 pad archetypes, waveguide ADAA guitar, 32-bar call-and-response arranger, original cyberpunk tactical HUD, quality tiers, updated memory/stack report, and listening guide. |
 
 ### Helper Scripts
 
-- [`scripts/verify_phase1.sh`](../../scripts/verify_phase1.sh) — Builds all three Phase 1 targets (host simulator, native FM-1 `.fwsc`, standalone browser emulator) and runs all deterministic C DSP unit/soak tests, host integration tests, and static stack checks.
+- [`scripts/verify_phase2.sh`](../../scripts/verify_phase2.sh) — Builds all three Phase 2 targets (host simulator, native FM-1 `.fwsc`, standalone browser emulator) and runs all 1,147 deterministic C DSP unit/soak assertions, host integration tests, and static stack checks.
+- [`scripts/verify_phase1.sh`](../../scripts/verify_phase1.sh) — Phase 1 build and test verification script.
 - [`scripts/verify_baseline.sh`](../../scripts/verify_baseline.sh) — Phase 0 baseline verification script (for unmodified OFFWORLD `main`).
 - [`scripts/gen_transients.py`](../../scripts/gen_transients.py) — Deterministic generator for BLACKWIRE's original compact 8-bit XIP flash percussion transient tables (`dsp/drum_transients.h`).
 - [`scripts/build_emulator.sh`](../../scripts/build_emulator.sh) — Builds and packages a self-contained, statically deployable browser emulator bundle (`build/emulator/`) with Web MIDI and zero external runtime asset dependencies.
