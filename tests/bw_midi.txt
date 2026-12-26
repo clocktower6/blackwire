@@ -1,0 +1,33 @@
+# BLACKWIRE Phase 1: MIDI note-in, Program Change, and CC 20..25 macro/clock control
+# Run: build/host/blackwire_host tests/bw_midi.txt build/host
+wait 150
+expect preset 0
+
+# Program Change -> NIGHTSTREETS (1) and KILLZONE (2)
+midi C0 01 00
+wait 100
+expect preset 1
+midi C0 02 00
+wait 100
+expect preset 2
+midi C0 00 00
+wait 100
+expect preset 0
+
+# CC 20..23 -> INTENSITY, GRIT, MOTION, SPACE
+midi B0 14 7F
+midi B0 15 40
+midi B0 16 60
+midi B0 17 20
+wait 100
+expect km0 127
+expect km1 64
+expect km2 96
+expect km3 32
+
+# MIDI Note On / Off plays pad synth cleanly
+midi 90 3C 64
+wait 150
+expect voices >0
+midi 80 3C 00
+wait 100

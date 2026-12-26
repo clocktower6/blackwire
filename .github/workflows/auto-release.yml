@@ -1,12 +1,7 @@
-# The release by itself: when a merge into main changes VERSION (and there is no release of that version yet), this
-# tags it, makes the release (the notes: README's "## vX.Y.Z" part) and starts the firmware build on the tag, which
-# puts the .fwsc into the release. The website then shows it and posts it to Discord by itself (its pages workflow).
-# So for a release: raise VERSION and add the "## vX.Y.Z: ..." part to README in the pull request. Nothing else.
-name: auto release
+# Disabled during active BLACKWIRE development (Phase 1 safeguard):
+# Automatic tagging and public firmware releases are turned off until Phase 5 release readiness.
+name: auto release (disabled)
 on:
-  push:
-    branches: [main]
-    paths: ['VERSION']
   workflow_dispatch:
 
 permissions:

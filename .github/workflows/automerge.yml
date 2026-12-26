@@ -1,14 +1,8 @@
-# Auto-merge: a pull request from this repository merges by itself as soon as its firmware build is green - nobody needs
-# to watch it. Not merged: a draft, a PR with the label 'hold', a PR from a fork, a red build. After the merge the branch
-# is deleted and 'auto release' starts (a merge made here starts no push workflows by itself): with a raised VERSION it
-# tags, releases and builds the .fwsc into the release.
-name: automerge
+# Disabled during active BLACKWIRE development (Phase 1 safeguard):
+# Automatic PR merging is turned off so changes require explicit product-owner review.
+name: automerge (disabled)
 on:
-  pull_request:
-    types: [unlabeled]
-  workflow_run:
-    workflows: ["Build firmware"]
-    types: [completed]
+  workflow_dispatch:
 
 permissions:
   contents: write

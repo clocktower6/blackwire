@@ -1,0 +1,61 @@
+# BLACKWIRE Phase 2: Macros, CLOCK/KEY/MIX/SYS pages, quality mode, SAVE & reboot persistence
+# Run: build/host/blackwire_host tests/bw_controls.txt build/host
+wait 150
+expect page 0
+expect preset 0
+
+# Sweep K1..K4 macros on MAIN page
+turn K1 20 50
+turn K2 15 50
+turn K3 18 50
+turn K4 30 50
+wait 150
+expect dirty 1
+expect rv_freeze 1
+
+# CLOCK page (SEQ)
+tap SEQ
+expect page 1
+turn K3 2 80
+wait 100
+expect seed_idx 3
+
+# KEY page (SEL)
+tap SEL
+expect page 2
+turn K2 1 100
+wait 100
+
+# MIX page (FX)
+tap FX
+expect page 3
+wait 100
+
+# SYS page (GLO): test configurable quality mode
+tap GLO
+expect page 4
+turn K1 2 100
+wait 100
+expect quality 2
+
+# Isolated layer audition (ENV cycles, LFO restores ALL)
+tap ENV
+expect solo_layer 1
+tap LFO
+expect solo_layer 0
+
+# HOME back to MAIN, explicit SAVE & reboot persistence
+tap HOME
+expect page 0
+tap OCT+
+expect octave 1
+tap SAVE
+wait 500
+expect dirty 0
+reboot
+wait 200
+expect octave 1
+expect seed_idx 3
+expect quality 2
+expect solo_layer 0
+

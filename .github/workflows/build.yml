@@ -6,15 +6,13 @@
 # (the Firmware Hub card's play key, fmhub.json "play"; Settings > Pages > Source: GitHub Actions).
 name: Build firmware
 on:
-  pull_request:                 # a pull request builds too: when it is green, automerge.yml merges it
+  pull_request:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [main, 'phase-*']
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pages: write
+  contents: read
 
 env:
   X0X_FONTSET: terminus          # the screens' pixel type (fm1-base's Terminus set)
@@ -33,15 +31,17 @@ jobs:
           sudo apt-get install -y -q libtinfo5 libncurses5 xz-utils
           pip install -q Pillow fonttools
 
-      - name: Host simulator tests
-        continue-on-error: true      # a failing test is shown in the log but does not stop the firmware build
+      - name: Host simulator & DSP unit tests
         run: |
           python3 fm1-base/tools/build.py . --host
-          build/host/offworld_host tests/basic.txt build/host
-          build/host/offworld_host tests/split.txt build/host
-          build/host/offworld_host tests/glide.txt build/host
-          build/host/offworld_host tests/world.txt build/host
-          build/host/offworld_host tests/midi.txt build/host
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -Wno-unused-function \
+            -DPLAT_HOST -Ifm1-base/include -Idsp \
+            tests/dsp_unit_test.c dsp/clock.c dsp/harmony.c dsp/drums.c dsp/bass.c dsp/guitar.c dsp/rhythm.c dsp/engine.c \
+            -lm -o build/host/dsp_unit_test
+          build/host/dsp_unit_test
+          build/host/blackwire_host tests/bw_presets.txt build/host
+          build/host/blackwire_host tests/bw_controls.txt build/host
+          build/host/blackwire_host tests/bw_midi.txt build/host
 
       - name: JieLi toolchain
         run: fm1-base/tools/get_toolchain.sh "$HOME/.jieli"
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: offworld-firmware
+          name: blackwire-dev-artifacts
           path: |
             build/*.fwsc
             build/*.bin
@@ -91,16 +91,10 @@ jobs:
             build/host/*.wav
           if-no-files-found: warn
 
-      - name: Release with the .fwsc attached (on a tag v1.0, v1.1 ...)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/*.fwsc
-            build/firmware.json
+      # Public firmware releases are disabled during active BLACKWIRE development (re-enable in Phase 5).
 
   emulator:
-    # OFFWORLD in the browser: tools/build.py --web (Emscripten), the page and app.wasm in build/emu
+    # BLACKWIRE in the browser: tools/build.py --web (Emscripten) + standalone static bundle
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -117,46 +111,14 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" install 6.0.10
           "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
 
-      - name: The emulator
+      - name: Standalone browser emulator
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           emcc --version | head -1
-          REL=""; if [ "${GITHUB_REF_TYPE}" = "tag" ]; then REL="--release ${GITHUB_REF_NAME#v}"; fi
-          python3 fm1-base/tools/build.py . --web $REL
-          mkdir -p _site
-          cp -r build/emu _site/emu
-          cp -r web/words _site/words          # the screen reader's words (the page reads ../words/)
-          python3 - <<'PY'                     # the screen mirror (mirror/: the FM-1's screen big in the browser) and its fonts
-          import pathlib, shutil, sys
-          sys.path.insert(0, 'fm1-base/tools')
-          import make_site
-          for k, v in make_site.tool_pages('.').items():
-              f = pathlib.Path('_site') / k; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(v, encoding='utf-8')
-          shutil.copytree('fm1-base/web/fonts', '_site/fonts', dirs_exist_ok=True)
-          PY
-          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>OFFWORLD</title>' \
-            '<meta http-equiv="refresh" content="0; url=emu/"><a href="emu/">OFFWORLD in the browser</a>' > _site/index.html
-          ls -la _site _site/emu
+          scripts/build_emulator.sh _site
+          ls -la _site _site/emu _site/fonts _site/words
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: blackwire-browser-emulator
           path: _site
-
-  pages:
-    # the emulator on GitHub Pages (from main only: the Pages environment takes the default branch)
-    needs: emulator
-    if: github.ref == 'refs/heads/main'
-    continue-on-error: true      # until Pages is switched on (Settings > Pages > Source: GitHub Actions) it cannot deploy
-    runs-on: ubuntu-22.04
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}emu/
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4
