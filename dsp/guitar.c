@@ -53,14 +53,27 @@ static inline float adaa_drive(bw_guitar_t *g, float x) {
     return y;
 }
 
+static inline float fast_atanf(float u) {
+    /* Accurate float32 atan approximation for |u| <= 1 (<= 0.005 rad error) */
+    float a = fm_fabsf(u);
+    if (a <= 1.0f) {
+        return u / (1.0f + 0.28f * u * u);
+    }
+    float inv = 1.0f / u;
+    float r = inv / (1.0f + 0.28f * inv * inv);
+    return (u > 0.0f ? 1.5707963f : -1.5707963f) - r;
+}
+
 void bw_guitar_init(bw_guitar_t *g, uint32_t seed) {
     for (int i = 0; i < GTR_NSTRINGS; i++) {
         bw_gtr_string_t *s = &g->s[i];
         s->active = 0;
         s->pend = 0;
         s->w = 0;
-        s->dly_len = 200.0f;
-        s->lp_z = s->ap_z = s->dc_z = 0.0f;
+        s->dly_int = 200u;
+        s->ap_c = 0.0f;
+        s->ap_x1 = s->ap_y1 = 0.0f;
+        s->lp_z = s->dc_z = 0.0f;
         s->env = 0.0f;
         s->sust_ph = 0.0f;
         s->sust_inc = 0.004f;
@@ -92,43 +105,62 @@ void bw_guitar_set_mode(bw_guitar_t *g, uint8_t mode) {
 
 static void arm_string(bw_guitar_t *g, bw_gtr_string_t *s, float midi, float vel,
                        float bright, uint8_t mute, uint8_t sust, uint32_t gate_smp, float pan) {
-    midi = fm_clampf(midi, 38.0f, 86.0f); /* D2 .. D6 */
+    midi = fm_clampf(midi, 36.0f, 86.0f); /* C2 .. D6 */
     float hz = 440.0f * fm_exp2f((midi - 69.0f) * (1.0f / 12.0f));
-    /* Subtract ~0.5 sample for 1-pole loop LP phase delay so pitch intonation stays crisp */
-    float len = fm_clampf(GTR_SR / hz - 0.5f, 12.0f, (float)(GTR_MAX_DLY - 4u));
-    uint32_t N = (uint32_t)len + 1u;
-    if (N < 12u) N = 12u;
-    if (N >= GTR_MAX_DLY) N = GTR_MAX_DLY - 1u;
+    float period = GTR_SR / hz;
 
+    /* Damping & feedback tuned for natural acoustic/electric decay vs tight industrial palm mute */
+    if (mute) {
+        s->damp = 0.50f;
+        s->fb_gain = 0.962f;
+    } else if (sust) {
+        s->damp = 0.22f + 0.14f * (1.0f - bright);
+        s->fb_gain = 0.9965f;
+    } else {
+        s->damp = 0.16f + 0.26f * (1.0f - bright);
+        float norm_p = fm_clampf((midi - 40.0f) * (1.0f / 40.0f), 0.0f, 1.0f);
+        s->fb_gain = 0.9950f - 0.0040f * norm_p;
+    }
+
+    /* Exact phase delay of 1-pole loop lowpass H(z) = (1-a)/(1 - a*z^-1) at fundamental omega:
+     *   tau_lp = (1/omega) * atan( (a*sin(omega)) / (1 - a*cos(omega)) ) */
+    float f_norm = hz * GTR_INV_SR;
+    float omega  = 6.2831853f * f_norm;
+    float sw     = fm_sinf(omega);
+    float cw     = fm_cosf(omega);
+    float a      = s->damp;
+    float denom  = 1.0f - a * cw;
+    float tau_lp = (omega > 1e-4f && denom > 1e-4f)
+                 ? (fast_atanf((a * sw) / denom) / omega)
+                 : (a / (1.0f - a));
+
+    /* Split remaining delay into integer ring buffer delay D + 1st-order Thiran allpass delta in [0.5, 1.5) */
+    float rem = fm_clampf(period - tau_lp, 12.5f, (float)(GTR_MAX_DLY - 4u));
+    int32_t d_int = (int32_t)(rem - 0.5f);
+    if (d_int < 12) d_int = 12;
+    if (d_int >= (int32_t)(GTR_MAX_DLY - 2u)) d_int = (int32_t)(GTR_MAX_DLY - 2u);
+    float frac = rem - (float)d_int; /* in [0.5, 1.5) -> unconditionally stable Thiran allpass */
+    float ap_c = (1.0f - frac) / (1.0f + frac);
+
+    uint32_t N = (uint32_t)d_int;
     s->active = 1;
     s->palm_mute = mute ? 1u : 0u;
     s->sustain_on = sust ? 1u : 0u;
-    s->dly_len = len;
+    s->dly_int = (uint16_t)N;
+    s->ap_c = ap_c;
+    s->ap_x1 = 0.0f;
+    s->ap_y1 = 0.0f;
     s->gate_rem = gate_smp;
     s->vel = fm_clampf(vel, 0.08f, 1.0f);
     s->pan = fm_clampf(pan, -1.0f, 1.0f);
     s->env = 1.0f;
-    s->w = N;
-    s->lp_z = s->ap_z = s->dc_z = 0.0f;
+    s->w = (uint16_t)N;
+    s->lp_z = s->dc_z = 0.0f;
     s->sust_ph = 0.0f;
-    s->sust_inc = hz * GTR_INV_SR;
-
-    /* Damping & feedback tuned for natural acoustic/electric decay vs tight industrial palm mute */
-    if (mute) {
-        s->damp = 0.56f;
-        s->fb_gain = 0.962f;
-    } else if (sust) {
-        s->damp = 0.24f + 0.14f * (1.0f - bright);
-        s->fb_gain = 0.9965f;
-    } else {
-        s->damp = 0.18f + 0.30f * (1.0f - bright);
-        /* Slightly shorter decay on high notes, longer lush ring on low notes */
-        float norm_p = fm_clampf((midi - 40.0f) * (1.0f / 40.0f), 0.0f, 1.0f);
-        s->fb_gain = 0.9945f - 0.0045f * norm_p;
-    }
+    s->sust_inc = f_norm;
 
     /* Synthesize pick-position comb-filtered burst directly into the string buffer:
-     * low-pass shaped noise + pick-position cancellation gives authentic plucked string body! */
+     * low-pass shaped noise + fundamental warmth + pick-position cancellation */
     float lp = 0.0f;
     float p_cut = 0.22f + 0.62f * fm_clampf(bright, 0.0f, 1.0f);
     uint32_t pick_d = (uint32_t)((float)N * (mute ? 0.14f : 0.23f));
@@ -139,24 +171,26 @@ static void arm_string(bw_guitar_t *g, bw_gtr_string_t *s, float midi, float vel
     for (uint32_t i = 0; i < N; i++) {
         float nz = gtr_noise(g);
         lp += p_cut * (nz - lp);
-        /* Add subtle fundamental warmth so low plucks have rich body */
-        float body = 0.24f * fm_sin_turns((float)i / (float)N);
-        s->buf[i] = (lp * 0.78f + body) * s->vel;
+        float body = 0.28f * fm_sin_turns((float)i / (float)N);
+        s->buf[i] = (lp * 0.74f + body) * s->vel;
         mean += s->buf[i];
     }
     mean /= (float)N;
-    /* Remove DC & apply pick-position comb notch (simulates bridge/neck pickup geometry) */
     for (uint32_t i = 0; i < N; i++) s->buf[i] -= mean;
     for (uint32_t i = N; i > pick_d; i--) {
         s->buf[i - 1u] -= 0.42f * s->buf[i - 1u - pick_d];
     }
+    /* Re-zero DC after pick comb so feedback loop stays cleanly centered with zero DC drift */
+    mean = 0.0f;
+    for (uint32_t i = 0; i < N; i++) mean += s->buf[i];
+    mean /= (float)N;
+    for (uint32_t i = 0; i < N; i++) s->buf[i] -= mean;
     for (uint32_t i = N; i < GTR_MAX_DLY; i++) s->buf[i] = 0.0f;
     g->plucks++;
 }
 
 void bw_guitar_pluck(bw_guitar_t *g, uint16_t sample_offset, float midi_pitch, float vel,
                      float bright, uint8_t palm_mute, uint8_t sustain, uint32_t gate_smp, float pan) {
-    /* Pick an inactive string first, else round-robin oldest */
     int pick = -1;
     for (int i = 0; i < GTR_NSTRINGS; i++) {
         if (!g->s[i].active && !g->s[i].pend) { pick = i; break; }
@@ -193,12 +227,12 @@ void bw_guitar_render(bw_guitar_t *g, float *dry_l, float *dry_r, float *send_l,
         return;
     }
 
-    float mode_drv = (g->mode == GTR_DIST)  ? (5.2f + grit * 9.5f)
-                   : (g->mode == GTR_DRIVE) ? (1.8f + grit * 3.8f)
-                   : (1.0f + grit * 1.1f);
-    float space_send = (g->mode == GTR_CLEAN) ? (0.48f + 0.50f * space)
-                     : (g->mode == GTR_DRIVE) ? (0.34f + 0.42f * space)
-                     : (0.16f + 0.26f * space);
+    float mode_drv = (g->mode == GTR_DIST)  ? (5.2f + grit * 9.0f)
+                   : (g->mode == GTR_DRIVE) ? (1.7f + grit * 3.4f)
+                   : (1.0f + grit * 0.9f);
+    float space_send = (g->mode == GTR_CLEAN) ? (0.48f + 0.48f * space)
+                     : (g->mode == GTR_DRIVE) ? (0.34f + 0.40f * space)
+                     : (0.14f + 0.24f * space);
 
     float block_pk = 0.0f;
 
@@ -218,22 +252,19 @@ void bw_guitar_render(bw_guitar_t *g, float *dry_l, float *dry_r, float *send_l,
             }
             if (!s->active) continue;
 
-            /* Fractional delay read with linear interpolation */
-            float rpos = (float)s->w - s->dly_len;
-            if (rpos < 0.0f) rpos += (float)GTR_MAX_DLY;
-            uint32_t i0 = (uint32_t)rpos;
-            uint32_t i1 = i0 + 1u;
-            if (i1 >= GTR_MAX_DLY) i1 = 0u;
-            float frac = rpos - (float)i0;
-            float rd = s->buf[i0] + frac * (s->buf[i1] - s->buf[i0]);
+            /* Integer ring-buffer read + 1st-order Thiran allpass fractional delay (flat unity magnitude) */
+            int32_t ri = (int32_t)s->w - (int32_t)s->dly_int;
+            if (ri < 0) ri += (int32_t)GTR_MAX_DLY;
+            float rd = s->buf[ri];
+            float ap = s->ap_c * rd + s->ap_x1 - s->ap_c * s->ap_y1;
+            s->ap_x1 = rd;
+            s->ap_y1 = ap;
 
-            /* String damping low-pass + DC block */
-            s->lp_z += (1.0f - s->damp) * (rd - s->lp_z);
-            float flt = s->lp_z;
-            s->dc_z += 0.003f * (flt - s->dc_z);
-            flt -= s->dc_z;
+            /* String loop damping 1-pole LP (phase delay exactly compensated in arm_string) */
+            s->lp_z += (1.0f - s->damp) * (ap - s->lp_z);
+            float loop_v = s->lp_z;
 
-            /* Gate release & optional sustained harmonic feedback (singing distorted guitar notes!) */
+            /* Gate release & optional sustained harmonic feedback */
             float fb = s->fb_gain;
             float exc = 0.0f;
             if (s->gate_rem > 0u) {
@@ -241,19 +272,21 @@ void bw_guitar_render(bw_guitar_t *g, float *dry_l, float *dry_r, float *send_l,
                 if (s->sustain_on) {
                     s->sust_ph += s->sust_inc;
                     if (s->sust_ph >= 1.0f) s->sust_ph -= 1.0f;
-                    /* Gentle fundamental + 2nd harmonic energy keeps sustained industrial notes alive */
-                    exc = (0.008f * fm_sin_turns(s->sust_ph) + 0.005f * fm_sin_turns(s->sust_ph * 2.0f)) * s->vel;
+                    exc = (0.008f * fm_sin_turns(s->sust_ph) + 0.004f * fm_sin_turns(s->sust_ph * 2.0f)) * s->vel;
                 }
             } else {
-                /* Release damping after gate ends */
                 fb *= s->palm_mute ? 0.94f : 0.992f;
             }
 
-            float next_v = flt * fb + exc;
+            float next_v = loop_v * fb + exc;
             if (next_v > 1.5f) next_v = 1.5f;
             else if (next_v < -1.5f) next_v = -1.5f;
             s->buf[s->w] = next_v;
             if (++s->w >= GTR_MAX_DLY) s->w = 0u;
+
+            /* Output DC blocker outside resonant loop so low strings stay dead-on pitch */
+            s->dc_z += 0.003f * (loop_v - s->dc_z);
+            float flt = loop_v - s->dc_z;
 
             float ay = fm_fabsf(flt);
             s->env = ay > s->env ? s->env + (ay - s->env) * 0.1f : s->env * 0.9993f;
@@ -313,8 +346,10 @@ void bw_guitar_render(bw_guitar_t *g, float *dry_l, float *dry_r, float *send_l,
     }
 
     for (int k = 0; k < GTR_NSTRINGS; k++) {
-        g->s[k].lp_z = gtr_dn(g->s[k].lp_z);
-        g->s[k].dc_z = gtr_dn(g->s[k].dc_z);
+        g->s[k].lp_z  = gtr_dn(g->s[k].lp_z);
+        g->s[k].dc_z  = gtr_dn(g->s[k].dc_z);
+        g->s[k].ap_x1 = gtr_dn(g->s[k].ap_x1);
+        g->s[k].ap_y1 = gtr_dn(g->s[k].ap_y1);
     }
     g->cab_hp  = gtr_dn(g->cab_hp);
     g->cab_lp1 = gtr_dn(g->cab_lp1);

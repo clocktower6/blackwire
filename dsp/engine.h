@@ -1,40 +1,53 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 clocktower6 (BLACKWIRE)
  * Derived from OFFWORLD (Copyright (C) 2026 swtdr34mz) on fm1-base. */
-/* BLACKWIRE Phase 2 multi-bus DSP engine:
- *   - Restored full-width 3-tap dual-LFO Ensemble Chorus (2048 smp), Tempo-Synced Ping-Pong Delay,
- *     and colossal 8-line Householder FDN Reverb (38,000 smp, linear-interpolated modulation, FREEZE).
- *   - 4 expressive pad/synth archetypes (Cinematic Pad, Dark Analog Brass, Airy Ethereal, Evolving Digital)
- *     + dedicated Atmospheric Melodic Lead voice + 3-string Waveguide Guitar (Clean Plucks & ADAA Distorted Riffs)
- *     + Monophonic Bass + 9-voice Hybrid Percussion + Subtle Living Environmental Textures.
- *   - 32-bar generative arranger with call-and-response, layer entrances/exits, and drum-muted musicality.
- *   - Live 64-sample audio oscilloscope ring for the animated cyberpunk tactical HUD. */
+/* BLACKWIRE Phase 2.1 Cohesive Multi-Bus Soundtrack Engine:
+ *   - Centralized Harmonic Director + Motif-Based Arranger (Pads, Bass, Guitar, Lead, Drums).
+ *   - Studio-accurate tuning: zero unintended pitch glides, common-tone amplitude-crossfade
+ *     chord transitions, symmetric detuning, Juno-grade subtle chorus modulation, and exact
+ *     Thiran-allpass waveguide guitar intonation.
+ *   - Isolated Layer Audition (SOLO: ALL / PAD / BAS / GTR / LED / DRM) with independent
+ *     stereo Lead bus for diagnostic listening and sound design.
+ *   - Restored 2048-smp 3-tap Ensemble Chorus, Tempo-Synced Ping-Pong Delay, and 38,000-smp
+ *     8-line Householder FDN Reverb with FREEZE. */
 #pragma once
 #include <stdint.h>
 #include "clock.h"
+#include "harmony.h"
 #include "drums.h"
 #include "bass.h"
 #include "guitar.h"
 #include "rhythm.h"
 
 #define ENG_SR       44100.0f
-#define ENG_NV       8                   /* 8 polyphonic pad/synth voices (lead, bass, guitar, drums are separate) */
+#define ENG_NV       8                   /* 8 polyphonic pad/synth voices (allows 4-on-4 chord crossfades!) */
 #define ENG_SCOPE_N  64u                 /* live oscilloscope samples for HUD */
 
 enum {
     PAD_CINEMATIC = 0,                   /* warm detuned dual-saw cinematic pad + slow filter LFO */
     PAD_BRASS     = 1,                   /* dark analog 80s brass swell + resonant 24dB SVF */
-    PAD_ETHEREAL  = 2,                   /* airy PWM + octave shimmer ethereal pad */
-    PAD_DIGITAL   = 3,                   /* evolving 2-op phase-modulation digital glass texture */
+    PAD_ETHEREAL  = 2,                   /* airy PWM + clean octave shimmer ethereal pad */
+    PAD_DIGITAL   = 3,                   /* evolving 2-op octave FM digital glass texture */
     PAD_NTYPES    = 4
 };
 
 enum {
     QUAL_AUTO     = 0,                   /* full quality with automatic overload/1-core degradation */
-    QUAL_FULL     = 1,                   /* force full quality (for benchmarking / desktop listening) */
+    QUAL_FULL     = 1,                   /* force full quality (benchmarking / desktop listening) */
     QUAL_BALANCED = 2,                   /* tier 1 floor (mild CPU trim) */
     QUAL_LITE     = 3,                   /* tier 2 floor (low CPU hardware mode) */
     QUAL_NMODES   = 4
+};
+
+/* Isolated layer audition modes (cycled via SEL button or MIX/SYS page) */
+enum {
+    SOLO_ALL  = 0,                       /* full mix */
+    SOLO_PAD  = 1,                       /* isolate Pad harmonic bed */
+    SOLO_BAS  = 2,                       /* isolate Monophonic Bass */
+    SOLO_GTR  = 3,                       /* isolate Waveguide Guitar */
+    SOLO_LED  = 4,                       /* isolate Melodic Lead */
+    SOLO_DRM  = 5,                       /* isolate Hybrid Percussion */
+    SOLO_NMODES = 6
 };
 
 #define MACRO_ZONES 5
@@ -59,7 +72,7 @@ typedef struct {
     uint8_t  swing_pct;
     uint8_t  root_midi;
     uint8_t  scale;
-    /* Pad timbre */
+    /* Pad timbre (o2_semi always 0 or +12 -> never creates accidental out-of-scale fifths!) */
     float    o2_semi;
     uint8_t  o2_pulse;
     float    pw;
@@ -68,7 +81,7 @@ typedef struct {
     float    env_oct;
     float    res;
     float    bright;
-    float    env_air;                    /* subtle environmental texture bed level 0..1 */
+    float    env_air;                    /* subtle unpitched environmental atmosphere level 0..1 */
     uint8_t  m[4];                       /* default macros: INTENSITY, GRIT, MOTION, SPACE */
 } preset_t;
 
@@ -89,6 +102,7 @@ typedef struct {
     uint8_t  running;
     uint8_t  drums_muted;
     uint8_t  quality_mode;
+    uint8_t  solo_layer;                 /* SOLO_ALL .. SOLO_DRM */
     uint16_t bpm_x10;
     uint8_t  swing_pct;
     uint32_t bar;
@@ -118,15 +132,18 @@ typedef struct {
     float    lvl_bass;
     float    lvl_gtr;
     float    lvl_pad;
+    float    lvl_lead;
     float    lvl_master;
     float    gr_min;
+    float    tension;
+    char     chord_symbol[8];
 } eng_status_t;
 
 void eng_init(void);
 
 void eng_sound(int preset, const uint8_t m[4], float tone, float vib, int press, float pamt,
                float mix_drum, float mix_bass, float mix_gtr, float mix_pad, float mix_fx,
-               uint8_t drums_muted, uint8_t quality_mode);
+               uint8_t drums_muted, uint8_t quality_mode, uint8_t solo_layer);
 
 void eng_clock_cfg(uint16_t bpm_x10, uint8_t swing_pct, uint32_t seed, uint8_t root_midi, uint8_t scale);
 void eng_transport(int run);

@@ -38,6 +38,12 @@ turn K1 2 100
 wait 100
 expect quality 2
 
+# Isolated layer audition (ENV cycles, LFO restores ALL)
+tap ENV
+expect solo_layer 1
+tap LFO
+expect solo_layer 0
+
 # HOME back to MAIN, explicit SAVE & reboot persistence
 tap HOME
 expect page 0
@@ -51,3 +57,5 @@ wait 200
 expect octave 1
 expect seed_idx 3
 expect quality 2
+expect solo_layer 0
+

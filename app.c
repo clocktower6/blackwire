@@ -113,9 +113,15 @@ typedef struct {
 } knob_t;
 static knob_t kn[4];
 
+static const char *const SOLO_NAMES[SOLO_NMODES] = {
+    "ALL", "PAD", "BAS", "GTR", "LED", "DRM"
+};
+
 static struct {
     uint8_t  page;
     uint8_t  running;
+    uint8_t  solo_layer;                 /* SOLO_ALL .. SOLO_DRM (ephemeral isolated layer audition) */
+    uint8_t  last_solo;
     uint32_t keys_prev, btns_prev;
     uint32_t sounding;
     uint8_t  kp[NKEYS];
@@ -209,9 +215,9 @@ static void settings_defaults(void) {
     set.seed_idx     = 1;
     set.quant        = BW_Q_BAR;
     set.tone         = 0;
-    set.vib          = 20;
+    set.vib          = 0;
     set.octave       = 0;
-    set.key_root     = 1;
+    set.key_root     = 0;
     set.press        = PRESS_FILTER;
     set.pamt         = 55;
     set.mix_drum     = 100;
@@ -319,7 +325,8 @@ static void sync_engine(void) {
         (float)set.mix_pad  * 0.01f,
         (float)set.mix_fx   * 0.01f,
         set.drums_muted,
-        set.quality_mode
+        set.quality_mode,
+        ui.solo_layer
     );
     eng_clock_cfg(
         set.bpm[set.preset],
@@ -465,6 +472,25 @@ static void input(void) {
         toast("PERCUSSION", set.drums_muted ? "MUTED" : "ACTIVE");
         ui.head_redraw = ui.redraw = 1;
     }
+    /* Isolated Layer Audition: ENV cycles ALL -> PAD -> BAS -> GTR -> LED -> DRM -> ALL;
+     * LFO instantly toggles back to ALL (full mix) or restores last auditioned layer! */
+    if (b_down & (1u << B_ENV)) {
+        ui.solo_layer = (uint8_t)((ui.solo_layer + 1u) % SOLO_NMODES);
+        if (ui.solo_layer != SOLO_ALL) ui.last_solo = ui.solo_layer;
+        sync_engine();
+        toast("AUDITION", ui.solo_layer == SOLO_ALL ? "FULL MIX" : SOLO_NAMES[ui.solo_layer]);
+        ui.head_redraw = ui.redraw = 1;
+    }
+    if (b_down & (1u << B_LFO)) {
+        if (ui.solo_layer != SOLO_ALL) {
+            ui.solo_layer = SOLO_ALL;
+        } else {
+            ui.solo_layer = (ui.last_solo >= SOLO_PAD && ui.last_solo < SOLO_NMODES) ? ui.last_solo : SOLO_PAD;
+        }
+        sync_engine();
+        toast("AUDITION", ui.solo_layer == SOLO_ALL ? "FULL MIX" : SOLO_NAMES[ui.solo_layer]);
+        ui.head_redraw = ui.redraw = 1;
+    }
     if (b_down & (1u << B_OCTDN)) {
         set.octave = (int8_t)clamp_i((int)set.octave - 1, -2, 1);
         toast("OCTAVE", set.octave == -2 ? "-2" : set.octave == -1 ? "-1" : set.octave == 0 ? "0" : "+1");
@@ -547,14 +573,16 @@ static void lights(void) {
     } else {
         bd |= (1u << B_PLAY);
     }
-    if (!set.drums_muted)    bm |= (1u << B_ARP);
-    if (ui.page == PG_CLOCK) b |= (1u << B_SEQ);
-    if (ui.page == PG_KEY)   b |= (1u << B_SEL);
-    if (ui.page == PG_MIX)   b |= (1u << B_FX);
-    if (ui.page == PG_SYS)   b |= (1u << B_GLO);
-    if (ui.st.in_fill)       b |= (1u << B_REC);
+    if (!set.drums_muted)        bm |= (1u << B_ARP);
+    if (ui.solo_layer != SOLO_ALL) b |= (1u << B_ENV);
+    if (ui.page == PG_CLOCK)     b |= (1u << B_SEQ);
+    if (ui.page == PG_KEY)       b |= (1u << B_SEL);
+    if (ui.page == PG_MIX)       b |= (1u << B_FX);
+    if (ui.page == PG_SYS)       b |= (1u << B_GLO);
+    if (ui.st.in_fill)           b |= (1u << B_REC);
     bd |= (1u << B_HOME) | (1u << B_SAVE) | (1u << B_SEQ) | (1u << B_SEL) | (1u << B_FX) |
-          (1u << B_GLO) | (1u << B_ARP) | (1u << B_REC) | (1u << B_OCTDN) | (1u << B_OCTUP);
+          (1u << B_GLO) | (1u << B_ARP) | (1u << B_ENV) | (1u << B_LFO) |
+          (1u << B_REC) | (1u << B_OCTDN) | (1u << B_OCTUP);
     plat_lights(b, k, bd & ~b & ~bm, 0u, 2);
     plat_lights_mid(bm, km);
 }
@@ -585,6 +613,9 @@ static void cc_in(uint32_t cc, uint32_t val) {
         sync_engine(); ui.redraw = 1;
     } else if (cc == 30u) {
         set.drums_muted = (uint8_t)(val >= 64u ? 1u : 0u);
+        sync_engine(); ui.head_redraw = ui.redraw = 1;
+    } else if (cc == 31u) {
+        ui.solo_layer = (uint8_t)((val * (SOLO_NMODES - 1u) + 63u) / 127u);
         sync_engine(); ui.head_redraw = ui.redraw = 1;
     } else if (cc >= 32u && cc <= 36u) {
         uint8_t v = (uint8_t)val;
@@ -715,13 +746,18 @@ static void draw_hud(void) {
         prev_y = y;
     }
 
-    /* Micro HUD overlay inside oscilloscope top-left & top-right */
+    /* Micro HUD overlay inside oscilloscope: key/scale, live chord symbol, and CALL/RESP/FILL */
     char key_s[24], rnote[8];
     fmt_note(rnote, set.root[set.preset], 8);
     s_cpy(key_s, rnote, 24);
     s_cat(key_s, " ", 24);
     s_cat(key_s, BW_SCALE_NAMES[set.scale[set.preset]], 24);
     cv_text(fx + 10, fy + 3, &FONT_XS, key_s, TH.dim);
+
+    if (ui.st.chord_symbol[0]) {
+        int cw = text_w(&FONT_XS, ui.st.chord_symbol);
+        cv_text(fx + (fw - cw) / 2 + 12, fy + 3, &FONT_XS, ui.st.chord_symbol, TH.txt);
+    }
 
     const char *cr = ui.st.in_fill ? "FILL" : (ui.st.call_phase ? "RESP" : "CALL");
     cv_text(fx + fw - 10 - text_w(&FONT_XS, cr), fy + 3, &FONT_XS, cr, ui.st.call_phase ? TH.sec : TH.pri);
@@ -740,23 +776,31 @@ static void draw_hud(void) {
         cv_rect(sx, 92, 11, 4, c_bas);
     }
 
-    /* 5 Live Layer Telemetry Badges (DRM / BAS / GTR / PAD / LED) y=101..115 */
+    /* 5 Live Layer Telemetry Badges (DRM / BAS / GTR / PAD / LED) y=100..115 with Solo Audition highlight */
     const char *lbls[5] = { "DRM", "BAS", "GTR", "PAD", "LED" };
+    const uint8_t solo_map[5] = { SOLO_DRM, SOLO_BAS, SOLO_GTR, SOLO_PAD, SOLO_LED };
     float lvls[5] = {
         set.drums_muted ? 0.0f : ui.st.lvl_drum,
         ui.st.lvl_bass,
         ui.st.lvl_gtr,
         ui.st.lvl_pad,
-        (ui.st.layers_active & (1u << 4)) ? 0.85f : 0.0f
+        ui.st.lvl_lead
     };
     for (int i = 0; i < 5; i++) {
         int bx = 6 + i * 46;
-        int muted = (i == 0 && set.drums_muted);
-        int active = !muted && (lvls[i] > 0.06f);
-        cv_rect(bx, 100, 42, 16, muted ? TH.bar : TH.box);
+        int is_soloed = (ui.solo_layer != SOLO_ALL && ui.solo_layer == solo_map[i]);
+        int solo_muted = (ui.solo_layer != SOLO_ALL && !is_soloed);
+        int muted = (i == 0 && set.drums_muted) || solo_muted;
+        int active = !muted && (lvls[i] > 0.05f);
+        uint16_t bg_c = is_soloed ? TH.grid : (muted ? TH.bar : TH.box);
+        cv_rect(bx, 100, 42, 16, bg_c);
         int mw = muted ? 0 : (int)(fm_clampf(lvls[i], 0.0f, 1.0f) * 38.0f);
         if (mw > 0) cv_rect(bx + 2, 113, mw, 2, (i == 2 || i == 4) ? TH.sec : TH.pri);
-        cv_text(bx + 12, 101, &FONT_XS, muted ? "D-X" : lbls[i], muted ? C_WARN_RED : (active ? TH.txt : TH.dim));
+        uint16_t tc = (i == 0 && set.drums_muted) ? C_WARN_RED
+                    : is_soloed ? TH.hi
+                    : muted ? TH.grid
+                    : (active ? TH.txt : TH.dim);
+        cv_text(bx + 12, 101, &FONT_XS, (i == 0 && set.drums_muted) ? "D-X" : lbls[i], tc);
     }
 
     cv_line(0, 119, 239, 119, TH.grid);
@@ -783,9 +827,17 @@ static void draw_panel(void) {
     } else {
         char st_line[32];
         s_cpy(st_line, ui.page == PG_MAIN ? "MACROS" : PAGE_NAMES[ui.page], 32);
-        if (set.drums_muted) s_cat(st_line, "  [NO DRM]", 32);
-        else if (set.quality_mode != QUAL_AUTO) { s_cat(st_line, "  Q:", 32); s_cat(st_line, QUAL_NAMES[set.quality_mode], 32); }
-        cv_text(6, 4, &FONT_XS, st_line, TH.dim);
+        if (ui.solo_layer != SOLO_ALL) {
+            s_cat(st_line, " [SOLO:", 32);
+            s_cat(st_line, SOLO_NAMES[ui.solo_layer], 32);
+            s_cat(st_line, "]", 32);
+        } else if (set.drums_muted) {
+            s_cat(st_line, "  [NO DRM]", 32);
+        } else if (set.quality_mode != QUAL_AUTO) {
+            s_cat(st_line, "  Q:", 32);
+            s_cat(st_line, QUAL_NAMES[set.quality_mode], 32);
+        }
+        cv_text(6, 4, &FONT_XS, st_line, ui.solo_layer != SOLO_ALL ? TH.hi : TH.dim);
         if (set_dirty) cv_text(196, 4, &FONT_XS, "*MOD", TH.pri);
     }
 
@@ -841,6 +893,8 @@ static void draw_panel(void) {
 void app_init(void) {
     eng_init();
     plat_cpu2_set(1);
+    ui.solo_layer = SOLO_ALL;
+    ui.last_solo = SOLO_PAD;
     settings_load();
     knobs_from_settings();
     sync_engine();
@@ -864,7 +918,7 @@ void app_splash(void) {
     cv_begin(240, 88, THEMES[0].bg);
     cv_line(20, 8, 220, 8, THEMES[0].pri);
     cv_text(22, 18, &FONT_L, "BLACKWIRE", THEMES[0].pri);
-    cv_text(22, 58, &FONT_XS, "PHASE 2  SONIC DEPTH & HUD", THEMES[0].sec);
+    cv_text(22, 58, &FONT_XS, "PHASE 2.1  COHERENCE", THEMES[0].sec);
     cv_line(20, 78, 220, 78, THEMES[0].grid);
     cv_blit(0, 76);
 }
@@ -874,6 +928,8 @@ void app_ui_init(void) {
     lcd_fill(0, 0, 240, 240, TH.bg);
     ui.page = PG_MAIN;
     ui.running = 0;
+    ui.solo_layer = SOLO_ALL;
+    ui.last_solo = SOLO_PAD;
     ui.sounding = 0;
     ui.keys_prev = ui.btns_prev = 0;
     ui.save_req = ui.ducking = 0;
@@ -975,6 +1031,7 @@ int app_expect(const char *what, int *got) {
     else if (!strcmp(what, "preset"))       *got = set.preset;
     else if (!strcmp(what, "running"))      *got = st.running;
     else if (!strcmp(what, "drums_muted"))  *got = st.drums_muted;
+    else if (!strcmp(what, "solo_layer"))   *got = st.solo_layer;
     else if (!strcmp(what, "quality"))      *got = st.quality_mode;
     else if (!strcmp(what, "bpm"))          *got = (int)(st.bpm_x10 / 10u);
     else if (!strcmp(what, "swing"))        *got = st.swing_pct;

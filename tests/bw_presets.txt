@@ -1,4 +1,4 @@
-# BLACKWIRE Phase 2: Rebuilt SAFEHOUSE, NIGHTSTREETS, KILLZONE + drum mute + HUD screenshots
+# BLACKWIRE Phase 2.1: Rebuilt SAFEHOUSE, NIGHTSTREETS, KILLZONE + drum mute + isolated audition + HUD screenshots
 # Run: build/host/blackwire_host tests/bw_presets.txt build/host
 splashshot splash.png
 wait 150
@@ -6,9 +6,9 @@ expect preset 0
 expect running 0
 expect bpm 74
 expect km0 28
-expect km3 102
+expect km3 100
 
-# 1. SAFEHOUSE (warm shelter ambient + clean ambient guitar + spacious pads)
+# 1. SAFEHOUSE (peaceful melancholic shelter ambient: Dm9 -> Bbmaj7 -> Fadd9 -> Gm7)
 tap PLAY
 expect running 1
 wav safehouse.wav
@@ -16,7 +16,7 @@ wait 9500
 expect bar >1
 expect bass_notes >0
 expect gtr_plucks >0
-# Play manual keyboard chord over SAFEHOUSE
+# Play manual keyboard chord over SAFEHOUSE (root stays locked at D2 because key_root defaults OFF!)
 key w4 down 100
 key w6 down 95
 wait 1500
@@ -30,6 +30,15 @@ expect drums_muted 1
 wait 2000
 tap ARP
 expect drums_muted 0
+# Test ENV/LFO isolated layer audition (SOLO:PAD -> SOLO:BAS -> FULL MIX)
+tap ENV
+expect solo_layer 1
+wait 800
+tap ENV
+expect solo_layer 2
+wait 800
+tap LFO
+expect solo_layer 0
 wavstop
 expect peak_db_min -26
 
@@ -39,13 +48,13 @@ expect preset 1
 wait 4000
 expect bpm 102
 wav nightstreets.wav
-wait 7000
+wait 7500
 shot nightstreets.png
 expect lead_notes >0
 wavstop
 expect peak_db_min -22
 
-# 3. KILLZONE (aggressive industrial guitar-driven assault, 128 BPM, E2 Phrygian)
+# 3. KILLZONE (aggressive driving industrial guitar riffs, 128 BPM, E2 Phrygian)
 turn PRESET 1
 expect preset 2
 wait 3500

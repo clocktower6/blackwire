@@ -34,7 +34,7 @@ python3 fm1-base/tools/build.py . --host
 echo "=== [2/5] Running deterministic C DSP unit & 60s soak tests ==="
 gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -Wno-unused-function \
   -DPLAT_HOST -Ifm1-base/include -Idsp \
-  tests/dsp_unit_test.c dsp/clock.c dsp/drums.c dsp/bass.c dsp/guitar.c dsp/rhythm.c dsp/engine.c \
+  tests/dsp_unit_test.c dsp/clock.c dsp/harmony.c dsp/drums.c dsp/bass.c dsp/guitar.c dsp/rhythm.c dsp/engine.c \
   -lm -o build/host/dsp_unit_test
 build/host/dsp_unit_test
 

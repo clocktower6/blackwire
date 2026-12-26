@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 #define GTR_NSTRINGS 3
-#define GTR_MAX_DLY  640u   /* down to ~69 Hz (C#2) at 44,100 Hz */
+#define GTR_MAX_DLY  720u   /* down to ~62 Hz (B1/C2) at 44,100 Hz with exact intonation */
 
 enum {
     GTR_CLEAN = 0,          /* clean ambient plucked guitar */
@@ -30,12 +30,13 @@ typedef struct {
 
     float    buf[GTR_MAX_DLY];
     uint16_t w;
-    float    dly_len;       /* fractional delay length in samples */
+    uint16_t dly_int;       /* integer waveguide delay samples */
+    float    ap_c;          /* 1st-order Thiran allpass fractional delay coeff */
+    float    ap_x1, ap_y1;  /* Thiran allpass state */
     float    lp_z;          /* string loop damping 1-pole state */
-    float    ap_z;          /* all-pass fractional phase state */
-    float    dc_z;          /* loop DC blocker */
+    float    dc_z;          /* post-loop output DC blocker (outside resonant loop -> zero low-note detune) */
     float    fb_gain;       /* loop decay feedback */
-    float    damp;          /* loop LP damping (0.15 bright .. 0.72 muted) */
+    float    damp;          /* loop LP damping (0.15 bright .. 0.62 muted) */
     float    vel;
     float    pan;
     float    env;           /* post-string envelope tracker */

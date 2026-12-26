@@ -39,6 +39,7 @@ Phase 0 establishes a verified technical foundation before any BLACKWIRE musical
 | [Architecture & Roadmap](ARCHITECTURE_AND_ROADMAP.md) | Recommended BLACKWIRE DSP/memory/sequencer/UI architecture, phased implementation roadmap (Phases 1–5), known technical risks, and open decisions requiring product-owner approval. |
 | [Phase 1 Report & Listening Guide](PHASE_1_REPORT.md) | Phase 1 implementation summary (clock, hybrid drums, mono bass, generative rhythm, 3 presets, 4 macros), updated packed-SRAM & static stack measurements, automated test results, and desktop listening test instructions. |
 | [Phase 2 Report: Sonic Depth & HUD](PHASE_2_REPORT.md) | Phase 2 sonic gap analysis vs OFFWORLD, restored lush FDN reverb & 3-tap chorus, 4 pad archetypes, waveguide ADAA guitar, 32-bar call-and-response arranger, original cyberpunk tactical HUD, quality tiers, updated memory/stack report, and listening guide. |
+| [Phase 2.1 Report: Musical Coherence](PHASE_2_1_REPORT.md) | Phase 2.1 pitch stability audit & fixes, centralized Harmonic Director, motif-based phrasing, non-competing layer roles, isolated layer audition (`ENV`/`LFO`), Goertzel rendered-audio pitch & harmony tests, and updated memory/stack measurements. |
 
 ### Helper Scripts
 

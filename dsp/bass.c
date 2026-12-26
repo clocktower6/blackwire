@@ -109,7 +109,7 @@ static void arm_bass(bw_bass_t *b, float midi_pitch, float vel, uint32_t gate_sm
         b->ef = fm_maxf(b->ef, accent ? 0.95f : 0.65f);
     }
     b->pt = p;
-    b->glide_k = slide ? 0.0014f : 0.04f;
+    b->glide_k = slide ? 0.0024f : 1.0f; /* exact instant pitch by default; tight ~28ms only on deliberate slides */
     b->vel = fm_clampf(vel, 0.05f, 1.0f);
     b->accent = accent ? 1u : 0u;
     b->gate = 1;
@@ -176,8 +176,12 @@ void bw_bass_render(bw_bass_t *b, float *dry_l, float *dry_r, float *send_l, flo
             if (b->gate_rem == 0u) b->gate = 0;
         }
 
-        /* Pitch glide & envelopes (per-sample for punchy rhythmic pulses) */
-        b->pitch += (b->pt - b->pitch) * b->glide_k;
+        /* Exact pitch lock unless explicit slide was requested */
+        if (b->glide_k >= 0.99f) {
+            b->pitch = b->pt;
+        } else {
+            b->pitch += (b->pt - b->pitch) * b->glide_k;
+        }
         if (b->gate) {
             b->ea += (1.05f - b->ea) * b->ka_a;
             if (b->ea > 1.0f) b->ea = 1.0f;
@@ -200,13 +204,16 @@ void bw_bass_render(bw_bass_t *b, float *dry_l, float *dry_r, float *send_l, flo
 
         float hz = 440.0f * fm_exp2f((b->pitch - 69.0f) * (1.0f / 12.0f));
         float dt = fm_clampf(hz * BASS_INV_SR, 0.0002f, 0.25f);
-        float dt2 = dt * ((b->mode == BASS_IND) ? 1.0065f : 1.0025f);
+        /* Symmetric micro-detune around exact fundamental (0.0 cents center bias) */
+        float det = (b->mode == BASS_IND) ? 0.0018f : 0.0009f;
+        float dt1 = dt * (1.0f - det);
+        float dt2 = dt * (1.0f + det);
 
-        b->p1 += dt;
+        b->p1 += dt1;
         if (b->p1 >= 1.0f) b->p1 -= 1.0f;
         b->p2 += dt2;
         if (b->p2 >= 1.0f) b->p2 -= 1.0f;
-        b->ps += dt; /* fundamental sine (same octave for solid weight) */
+        b->ps += dt; /* exact fundamental sine (0.0 cents bias) */
         if (b->ps >= 1.0f) b->ps -= 1.0f;
 
         float sub = fm_sin_turns(b->ps);
